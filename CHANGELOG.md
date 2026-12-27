@@ -55,3 +55,8 @@
 - 对照 tcpdump 4.99.4 与 4.99.6 官方 `print-ip6.c`，实际版本间有无逗号、冒号的 payload-length 格式变化。旧基线在 Linux Native 上误将新版形状的合成 RA 摘要计入畸形。新增明确的第二种语法分支，不放宽协议名称、协议号、字段边界或数字范围。
 - 库和 CLI 合成回归同时覆盖两个版本的头部写法，拒绝拼接两种标点的混合格式、重复字段及越界数值。这里只验证支持的单行文本摘要，不声称所有 tcpdump 选项/版本、实际数据包、跨行 RA 或系统兼容性均已验证。
 - Linux Native 24/24、Wasm/Wasm-GC 各 19/19、CLI 黑盒 13/13，调试和发布构建分别运行。
+
+## 跨平台 CI 退出码传递修正（AI 协助）
+
+- 原工作流在几个必需步骤中连续运行原生程序。依据 [GitHub Actions shell 默认行为](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#exit-codes-and-error-action-preference) 和 [PowerShell 原生命令错误行为](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_preference_variables#psnativecommanduseerroractionpreference)，前一条原生命令的非零退出可能被后续成功覆写。将各命令拆成独立必需步骤，保留所有现有原生检查、测试、合成案例、格式校验与两个发布测试。
+- 静态核对 YAML 结构、步骤覆盖与退出码边界；用全新本地恢复的 Git 仓库验证 Linux 适用的所有命令依次成功。未改变安装器、访问权限和三个 OS 的矩阵，未实际启动远程 CI 或 Windows PowerShell，因此不作 Windows 已运行的结论。

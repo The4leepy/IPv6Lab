@@ -28,8 +28,7 @@ jobs:
         uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
 
       - name: moon version
-        run: |
-          moon version --all
+        run: moon version --all
 
       - name: moon check
         run: moon check --deny-warn
@@ -37,12 +36,19 @@ jobs:
       - name: moon build
         run: moon build
 
-      - name: native CLI check and example
-        run: |
-          moon check --target native --deny-warn
-          moon build --target native
-          moon test --target native
-          moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
+      # Keep each native command in its own required step. On PowerShell
+      # a successful later native command can mask an earlier nonzero exit.
+      - name: Native type check
+        run: moon check --target native --deny-warn
+
+      - name: Native build
+        run: moon build --target native
+
+      - name: Native tests
+        run: moon test --target native
+
+      - name: Native synthetic CLI example
+        run: moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
 
       # Test the actual OS executable, not just MoonBit functions. These
       # synthetic files are created locally and require no packet capture.
@@ -54,16 +60,17 @@ jobs:
         if: runner.os == 'Windows'
         run: python -X utf8 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 
-      - name: format diff
-        run: |
-          moon fmt
-          git diff --exit-code
+      - name: Format
+        run: moon fmt
 
-      - name: moon test
-        run: |
-          moon test --target wasm
+      - name: Verify formatting produced no changes
+        run: git diff --exit-code
 
-      - name: Release tests for the supported targets
-        run: |
-          moon test --target wasm --release
-          moon test --target native --release
+      - name: Wasm tests
+        run: moon test --target wasm
+
+      - name: Wasm release tests
+        run: moon test --target wasm --release
+
+      - name: Native release tests
+        run: moon test --target native --release
