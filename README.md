@@ -44,7 +44,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-合成数据在 Linux x86-64 本地已验证：Native 单元测试 23/23，Wasm 和 Wasm-GC 各 18/18，Native 命令行黑盒 12/12（调试构建和发布构建各跑一轮）。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+合成数据在 Linux x86-64 本地已验证：Native 单元测试 24/24，Wasm 和 Wasm-GC 各 19/19，Native 命令行黑盒 13/13（调试构建和发布构建各跑一轮）。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
 
 ## 机器可读报告（JSON v1）
 
@@ -83,7 +83,7 @@ RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是�
 
 ## 可验证的输入约定
 
-只接受类似以下虚构的 tcpdump 英文单行摘要。前缀必须是 `IP6` 或严格 `HH:MM:SS[.fraction]` 后接 `IP6`；支持的 verbose 头部按字段顺序为可选 `class 0x…`（1–2 位十六进制）、可选 `flowlabel 0x…`（1–5 位）、必需 `hlim N`（1–3 位十进制，0–255）和必需 `next-header ICMPv6 (58)`；最后可紧接空格和 `payload length: N`（0–65535），也支持 `[icmp6 sum ok]` 文本注记。未知字段、相似字段名或无效值不作为受支持摘要。合法的非 255 跳限仍可被当作文本摘要识别，不代表数据包符合邻居发现协议。源/目标必须匹配十六进制 IPv6 地址组形状，允许一次 `::` 和简单 `%zone`；IPv4 嵌入形式、主机名、日期型时间戳、跨行或坏校验和候选暂不支持。
+只接受类似以下虚构的 tcpdump 英文单行摘要。前缀必须是 `IP6` 或严格 `HH:MM:SS[.fraction]` 后接 `IP6`；支持的 verbose 头部按字段顺序为可选 `class 0x…`（1–2 位十六进制）、可选 `flowlabel 0x…`（1–5 位）、必需 `hlim N`（1–3 位十进制，0–255）和必需 `next-header ICMPv6 (58)`；末尾可接受两种精确版本格式：[tcpdump 4.99.4](https://github.com/the-tcpdump-group/tcpdump/blob/tcpdump-4.99.4/print-ip6.c) 的 ` payload length: N` 或 [4.99.6](https://github.com/the-tcpdump-group/tcpdump/blob/tcpdump-4.99.6/print-ip6.c) 的 `, payload length N`（N 为 0–65535），也支持 `[icmp6 sum ok]` 文本注记。未知字段、相似字段名或无效值不作为受支持摘要。合法的非 255 跳限仍可被当作文本摘要识别，不代表数据包符合邻居发现协议。源/目标必须匹配十六进制 IPv6 地址组形状，允许一次 `::` 和简单 `%zone`；IPv4 嵌入形式、主机名、日期型时间戳、跨行或坏校验和候选暂不支持。
 
 ```
 00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8

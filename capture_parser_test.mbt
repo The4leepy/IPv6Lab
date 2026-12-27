@@ -152,7 +152,11 @@ test "verbose fields are exact, ordered and bounded; invalid text is not RA" {
       "hlim 256, next-header ICMPv6 (58)", "hlim -1, next-header ICMPv6 (58)", "hlim 255, hlim 0, next-header ICMPv6 (58)",
       "hlim 255, not-next-header ICMPv6 (58)", "hlim 255, next-header ICMPv6BAD (58)",
       "hlim 255, next-header ICMPv6 (6)", "hlim 255, next-header ICMPv6 (58) extra",
-      "hlim 255, next-header ICMPv6 (58) payload length: 65536", "class 0x100, hlim 255, next-header ICMPv6 (58)",
+      "hlim 255, next-header ICMPv6 (58) payload length: 65536", "hlim 255, next-header ICMPv6 (58), payload length 65536",
+      "hlim 255, next-header ICMPv6 (58), payload length -1", "hlim 255, next-header ICMPv6 (58), payload length 16x",
+      "hlim 255, next-header ICMPv6 (58), payload length 16, payload length 16",
+      "hlim 255, next-header ICMPv6 (58), payload length: 16", "hlim 255, next-header ICMPv6 (58) payload length 16",
+      "hlim 255, next-header ICMPv6 (58), not-payload length 16", "class 0x100, hlim 255, next-header ICMPv6 (58)",
       "flowlabel 0xg, hlim 255, next-header ICMPv6 (58)",
     ] {
     let counts = @ipv6lab.parse_capture(prefix + header + suffix)
@@ -194,5 +198,26 @@ test "one BOM is accepted strictly at the beginning of a whole sample" {
     let counts = @ipv6lab.parse_capture(line)
     assert_eq(counts.router_advertisements, 0U)
     assert_eq(counts.malformed_candidates, 1U)
+  }
+}
+
+///|
+test "tcpdump 4.99.4 and 4.99.6 verbose header spelling compatibility" {
+  // Synthetic single-line summaries, derived from documented printer fields:
+  // https://github.com/the-tcpdump-group/tcpdump/blob/tcpdump-4.99.4/print-ip6.c
+  // https://github.com/the-tcpdump-group/tcpdump/blob/tcpdump-4.99.6/print-ip6.c
+  let prefix = "IP6 (class 0x01, flowlabel 0x00002, hlim 255, next-header ICMPv6 (58)"
+  for separator in [" payload length: ", ", payload length "] {
+    let rs = prefix +
+      separator +
+      "8) fe80::1 > ff02::2: [icmp6 sum ok] ICMP6, router solicitation, length 8"
+    let ra = prefix +
+      separator +
+      "16) fe80::2 > ff02::1: [icmp6 sum ok] ICMP6, router advertisement, length 16"
+    let counts = @ipv6lab.parse_capture(rs + "\n" + ra)
+    assert_eq(counts.router_advertisements, 1U)
+    assert_eq(counts.router_solicitations, 1U)
+    assert_eq(counts.malformed_candidates, 0U)
+    assert_eq(counts.ignored_nonblank_lines, 0U)
   }
 }

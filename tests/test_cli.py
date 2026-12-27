@@ -177,6 +177,29 @@ class CliTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3)
             self.assertIn("regular file", result.stderr)
 
+    def test_verbose_header_versions(self):
+        # Version-specific output spellings from official tcpdump print-ip6.c.
+        # Synthetic text only: not a capture or a packet validation test.
+        def ra_with_suffix(suffix):
+            return (b"IP6 (class 0x01, flowlabel 0x00002, hlim 255, "
+                    b"next-header ICMPv6 (58)" + suffix +
+                    b") fe80::1 > ff02::1: [icmp6 sum ok] "
+                    b"ICMP6, router advertisement, length 16")
+
+        path = self.write("verbose-versions.log", b"\n".join([
+            ra_with_suffix(b" payload length: 16"),    # tcpdump 4.99.4
+            ra_with_suffix(b", payload length 16"),    # tcpdump 4.99.6
+            ra_with_suffix(b", payload length: 16"),   # unsupported hybrid
+            ra_with_suffix(b", payload length 65536"), # out of range
+        ]))
+        result = self.run_cli(path, "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout)["counts"], {
+            "router_solicitations": 0, "router_advertisements": 2,
+            "malformed_candidates": 2, "ignored_nonblank_lines": 0,
+        })
+
     def test_utf8_signature_unicode_path_and_crlf(self):
         # Only a single signature at file offset zero is metadata.
         prefix = codecs.BOM_UTF8

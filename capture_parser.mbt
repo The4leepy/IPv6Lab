@@ -142,8 +142,8 @@ fn header_hex(token : StringView, max_digits : Int32) -> Bool {
 
 ///|
 /// Contents of a single verbose parenthesis, not a search for keywords.
-/// Optional class / flowlabel precede hlim. The common tcpdump spelling
-/// puts "payload length:" directly after "(58)", without an intervening comma.
+/// Optional class / flowlabel precede hlim. Support the two exact payload
+/// length suffixes from tcpdump 4.99.4 and 4.99.6 respectively.
 /// The hop limit is parsed, not used to infer a valid ND packet.
 fn valid_verbose_header(header : StringView) -> Bool {
   let mut rest = header
@@ -169,10 +169,16 @@ fn valid_verbose_header(header : StringView) -> Bool {
   guard proto.strip_prefix("next-header ICMPv6 (58)") is Some(suffix) else {
     return false
   }
-  match suffix.strip_prefix(" payload length: ") {
-    Some(length) => valid_length(length, 0)
-    None => suffix == ""
+  if suffix == "" {
+    return true
   }
+  if suffix.strip_prefix(" payload length: ") is Some(length) {
+    return valid_length(length, 0)
+  }
+  if suffix.strip_prefix(", payload length ") is Some(length) {
+    return valid_length(length, 0)
+  }
+  false
 }
 
 ///|
