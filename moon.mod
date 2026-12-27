@@ -11,6 +11,8 @@
 
 name = "local/ipv6lab"
 
+// Keep the embedded CLI TOOL_VERSION aligned; see tests/test_cli.py.
+
 version = "0.1.0"
 
 readme = "README.mbt.md"
@@ -23,4 +25,4 @@ keywords = [ ]
 
 preferred_target = "wasm"
 
-description = ""
+description = "Offline analysis of supported IPv6 router-discovery text summaries"

@@ -30,6 +30,9 @@ test "invalid arguments rejected" {
   let cases : Array[Array[String]] = [
     [],
     ["--address", "present"],
+    ["--version"],
+    ["--version", "--json"],
+    ["example.log", "--version"],
     ["example.log", "--route"],
     ["example.log", "--route", "wrong"],
     ["example.log", "--address", "absent", "--address", "present"],

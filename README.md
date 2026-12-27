@@ -27,6 +27,7 @@ moon check --target native --deny-warn
 moon build --target native
 moon test --target native
 moon run --target native cmd/logcheck -- --help
+moon run --target native cmd/logcheck -- --version
 moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
 ```
 
@@ -35,7 +36,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 - 只识别本地普通 UTF-8 文本文件，最大 1 MiB；只读，不修改原件、不回显原始行、IP 或路径，不收集或主动联网。
 - 空文件和不支持的摘要会给出“没有识别到受支持记录”的警告。格式异常的候选跳过且单独计数，不能当作真实观测。
 - 缺失/不可读路径、目录、直接符号链接/特殊文件、非法 UTF-8、超过大小限制均报错。常规只读稳定文件是支持范围，不能提供对不受信任目录或并发路径替换攻击的强安全保证。读取时检查文件大小，无法保证同大小并发改写是一致快照；建议使用静态副本。
-- 退出码 0=报告/帮助成功（不代表网络可达）；2=参数错误；3=文件或编码错误。
+- 退出码 0=报告/帮助/版本查询成功（不代表网络可达）；2=参数错误；3=文件或编码错误。
 - 如果路径含空格请加引号。命令的参数顺序为先文件路径，后可选快照标记，两项均不可重复设置。
 
 可选独立黑盒测试（需 Python 3，仅用于开发测试，不是运行依赖）：
@@ -44,7 +45,13 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-合成数据在 Linux x86-64 本地已验证：Native 单元测试 24/24，Wasm 和 Wasm-GC 各 19/19，Native 命令行黑盒 16/16（调试构建和发布构建各跑一轮，含已安装的可选 JSON Schema 校验器；只用 Python 标准库时为 15 项通过、1 项明确跳过）。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+合成数据在 Linux x86-64 本地已验证：Native 单元测试 24/24，Wasm 和 Wasm-GC 各 19/19，Native 命令行黑盒 17/17（调试构建和发布构建各跑一轮，含已安装的可选 JSON Schema 校验器；只用 Python 标准库时为 16 项通过、1 项明确跳过）。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+
+### 版本及复现
+
+`logcheck --version` 单独运行时输出一行 `IPv6Lab 0.1.0 (JSON schema v1)`、退出码 0。它无需工作目录文件、源码、Git、权限或网络，并且不会分析日志。前面的 0.1.0 是当前私有模块版本（不是已发布的产品版本）；后面的 v1 是成功 JSON 报告的独立结构版本。普通分析与版本输出共享 JSON schema 版本常量。更新模块版本时同步代码中的 `TOOL_VERSION`；黑盒测试直接比对 `moon.mod`、受支持 schema 及实际可执行文件输出，以检测版本漂移。
+
+相同模块版本的私有开发构建可能不是同一个二进制文件。报告问题时同时记录所用源码 Git HEAD 或 ZIP 的 SHA-256、可执行文件散列和 `moon version --all`；不能把工具版本当作 Git 提交号、唯一二进制标识或 SDK 记录。
 
 ## 机器可读报告（JSON v1）
 
@@ -52,7 +59,7 @@ python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 moon run --target native cmd/logcheck -- examples/synthetic-capture.log --json --route absent
 ```
 
-增加 `--json` 后，成功时标准输出只含一个 JSON 对象，不包含原始日志或本地路径；它适合脚本处理、保存结构化结果或将来集成界面。默认文本输出不变。错误仍使用 stderr 与退出码 2/3，失败时不输出 JSON 对象；`--help` 独立使用时保持文本。
+增加 `--json` 后，成功时标准输出只含一个 JSON 对象，不包含原始日志或本地路径；它适合脚本处理、保存结构化结果或将来集成界面。默认文本输出不变。错误仍使用 stderr 与退出码 2/3，失败时不输出 JSON 对象；`--help` 与 `--version` 仅可独立使用，输出文本。
 
 字段约定：
 

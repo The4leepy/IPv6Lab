@@ -2,7 +2,16 @@
 const MAX_LOG_BYTES = 1_048_576
 
 ///|
-let usage : String = "Usage: logcheck <log-file> [--address present|absent|unknown] [--route present|absent|unknown] [--json]\nRead a local UTF-8 regular file (max 1 MiB); no capture or network access.\nExit: 0 report/help; 2 invalid arguments; 3 file/read/encoding error."
+/// Release metadata: keep TOOL_VERSION aligned with moon.mod. The CLI
+/// black-box test checks both the module manifest and the report schema.
+/// Embedding it makes the executable independent of its working directory.
+const TOOL_VERSION = "0.1.0"
+
+///|
+const REPORT_SCHEMA_VERSION = 1
+
+///|
+let usage : String = "Usage: logcheck <log-file> [--address present|absent|unknown] [--route present|absent|unknown] [--json]\n       logcheck --help | --version\nRead a local UTF-8 regular file (max 1 MiB); no capture or network access.\nExit: 0 report/help/version; 2 invalid arguments; 3 file/read/encoding error."
 
 ///|
 priv suberror CliError {
@@ -118,7 +127,7 @@ fn report_json(counts : @lib.CaptureCounts, opts : Options) -> Json {
     item
   })
   {
-    "schema_version": 1,
+    "schema_version": REPORT_SCHEMA_VERSION,
     "sample_kind": "offline_text",
     "reachability_tested": false,
     "counts": {
@@ -170,6 +179,10 @@ async fn main {
   let args = @env.args()[1:]
   if args is ["--help"] || args is ["-h"] {
     println(usage)
+    return
+  }
+  if args is ["--version"] {
+    println("IPv6Lab \{TOOL_VERSION} (JSON schema v\{REPORT_SCHEMA_VERSION})")
     return
   }
   let opts = parse_options(args) catch {

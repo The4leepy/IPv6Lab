@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,8 +40,33 @@ class CliTests(unittest.TestCase):
         help_result = self.run_cli("--help")
         self.assertEqual(help_result.returncode, 0)
         self.assertIn("Usage:", help_result.stdout)
+        self.assertIn("--version", help_result.stdout)
         for args in [(), ("x", "--route"), ("x", "--foo", "present"),
                      ("x", "--route", "absent", "--route", "unknown")]:
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("invalid arguments", result.stderr)
+
+    def test_standalone_version_agrees_with_release_metadata(self):
+        # Read the source manifest and schema in the test only. The built
+        # executable must work from an unrelated empty directory.
+        manifest = (PROJECT_ROOT / "moon.mod").read_text(encoding="utf-8")
+        versions = re.findall(r'^version\s*=\s*"([^"]+)"\s*$', manifest, re.MULTILINE)
+        self.assertEqual(len(versions), 1)
+        schema = json.loads((PROJECT_ROOT / "schemas" / "report-v1.schema.json")
+                            .read_text(encoding="utf-8"))
+        schema_version = schema["properties"]["schema_version"]["const"]
+        version = subprocess.run([str(EXECUTABLE), "--version"], cwd=self.root,
+                                 text=True, capture_output=True, timeout=10)
+        self.assertEqual(version.returncode, 0)
+        self.assertEqual(version.stderr, "")
+        self.assertEqual(version.stdout,
+                         f"IPv6Lab {versions[0]} (JSON schema v{schema_version})\n")
+        self.assertEqual(list(self.root.iterdir()), [])
+        for args in [("--version", "--json"), ("--version", "missing.log"),
+                     ("missing.log", "--version"), ("--version", "--version")]:
             with self.subTest(args=args):
                 result = self.run_cli(*args)
                 self.assertEqual(result.returncode, 2)
