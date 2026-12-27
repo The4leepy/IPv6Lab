@@ -1,0 +1,11 @@
+import {
+  "local/ipv6lab" @lib,
+  "moonbitlang/core/env",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "-all+native"
+
+pkgtype(kind: "executable")

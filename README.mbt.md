@@ -1,0 +1,85 @@
+# IPv6Lab — private offline CLI iteration
+
+这不是参赛申报书或可直接投稿的成品。它是一份由 AI 协助编写的 MoonBit 小型学习材料；公开发布或用于参赛前，必须由实际参与者审查、开发和负责。
+
+## 安装与验证
+
+安装 MoonBit 官方 VS Code 扩展，或从 [官方安装说明](https://docs.moonbitlang.com/zh-cn/latest/tutorial/tour.html) 安装工具链（只从官方网站下载）。本次云端验证使用 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9`，默认 Wasm 后端；新文件 CLI 明确使用 Native 后端的官方 `core/async/fs` 与 `core/encoding/utf8`。无第三方包依赖。
+
+解压后在本文件所在目录执行：
+
+```sh
+moon version --all
+moon check --deny-warn
+moon build
+moon test
+moon run cmd/main
+```
+
+最后一条命令使用完全虚构的输入，不访问网络、无需管理员权限、不会读取真实网络数据，也不需要 API Key。原来的演示仍使用内置虚构文本。新 CLI 可在 Linux Native 环境读取本地日志文件，不进行实机采集。
+
+## 本地日志 CLI（Linux Native 已验证）
+
+在已具备官方 MoonBit 工具链的项目目录：
+
+```sh
+moon check --target native --deny-warn
+moon build --target native
+moon test --target native
+moon run --target native cmd/logcheck -- --help
+moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
+```
+
+合成文件预期输出 `RS=1 RA=1 malformed=1 ignored=1`，提示畸形候选不计入、RA 不证明连通、没有默认路由。请勿把示例结论当作你的真实网络状态。地址和路由选项可分别选择 `present`、`absent`、`unknown`；省略等同于未知，并非自动检测。
+
+- 只识别本地普通 UTF-8 文本文件，最大 1 MiB；只读，不修改原件、不回显原始行、IP 或路径，不收集或主动联网。
+- 空文件和不支持的摘要会给出“没有识别到受支持记录”的警告。格式异常的候选跳过且单独计数，不能当作真实观测。
+- 缺失/不可读路径、目录、直接符号链接/特殊文件、非法 UTF-8、超过大小限制均报错。常规只读稳定文件是支持范围，不能提供对不受信任目录或并发路径替换攻击的强安全保证。读取时检查文件大小，无法保证同大小并发改写是一致快照；建议使用静态副本。
+- 退出码 0=报告/帮助成功（不代表网络可达）；2=参数错误；3=文件或编码错误。
+- 如果路径含空格请加引号。命令的参数顺序为先文件路径，后可选快照标记，两项均不可重复设置。
+
+可选独立黑盒测试（需 Python 3，仅用于开发测试，不是运行依赖）：
+
+```sh
+python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
+```
+
+本次 Linux 实测 Native 15 项 MoonBit 单元测试、8 项独立黑盒检查、原 Wasm 11 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+
+## 源代码导览
+
+- `ipv6lab.mbt`：`Evidence` 是输入观察值，`analyze` 根据输入生成数组 `Array[Finding]`，`Finding::message` 将发现转换为提示字符串。`None` 表示没有采集对应数据，而 `Some(false)` 表示明确采集后没有发现对应事实。
+- `ipv6lab_test.mbt`：四个独立测试分别覆盖仅观察到 RS、观察到 RA、地址和路由都有、未获得地址快照而已知路由缺失等情况。它们是合成案例。
+- `capture_parser.mbt`：解析合成文本，返回 RS、RA、畸形候选行和无关非空行四类计数，并保留地址、路由快照的未知状态。
+- `capture_parser_test.mbt`：七项合成解析测试。
+- `cmd/main/main.mbt`：原演示入口，用虚构文本演示解析及诊断。
+- `cmd/logcheck/main.mbt`：本地文件 CLI；参数校验、文件读取、编码检查和报告。
+- `cmd/logcheck/options_wbtest.mbt`：4 项新参数测试；`tests/test_cli.py`：8 项黑盒测试。
+- `examples/synthetic-capture.log`：完全虚构的文本样例。
+
+RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是路由器通告。有限时间内没有捕获到 RA 不等于网络永远不会通告；有非链路本地地址和默认路由也不等于已能访问公网。这是程序要始终保持的证据边界。IPv6 地址作用域与路由器发现可参考 IETF 的 [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) 和 [RFC 4861](https://www.rfc-editor.org/rfc/rfc4861.html)。
+
+## 可验证的输入约定
+
+只接受类似以下虚构的 tcpdump 英文单行摘要（`[icmp6 sum ok]` 和 IPv6 头部详情允许出现）：
+
+```
+00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8
+00:00:01 IP6 fe80::a > ff02::1: ICMP6, router advertisement, length 16
+```
+
+结果应为 RS=1、RA=1。解析器检查摘要标记以及十进制长度（RS 至少 8、RA 至少 16，保守上限为 65535）。它没有解析地址有效性、包校验和、抓包真实性或原始 ICMPv6 字节，也不支持多行/截断/本地化/pcap 原始文件或所有 tcpdump 输出变体；不应将计数当作链路真实状态。无关文本和畸形候选分别计数，空白行忽略；CRLF 和 LF 都可处理。每行至多给一个分类。实际网络数据不要直接公开，先制作去标识化的合成样本。
+
+## 下一步由参与者亲自审查与实现
+
+- [ ] 跑通编译、测试、演示；逐个解释 `Evidence` 与 `CaptureCounts` 的字段及 `analyze` 的判断。
+- [ ] 自己检查长度判定、未识别行计数和诊断边界；决定是否继续使用此局部解析思路。
+- [ ] 审查新 CLI，自己复测不同操作系统的原生运行，决定文件大小策略和未知/错误状态的交互；可继续开发结构化报告或支持额外日志格式并补测试。平台兼容性须由参与者自行确认。
+- [ ] 只有在确认全部实现和授权范围之后，才决定哪些内容公开；保留真实开发记录、真实 AI 辅助来源，不为达到提交次数而拆分/空提交。
+- [ ] 若用于赛事，参赛者本人撰写全部要求个人作者身份的申报材料并对技术和质量负责。本材料不构成申报书，不是参赛成品。
+
+## 协作来源与变更记录
+
+本版本基于此前 AI 协助的私有学习 starter 与解析器。用户亲自选择下一步做本地文件输入和 CLI；Dr. Apple（AI）协助实现 Native CLI、参数与黑盒测试、样例及本页技术说明；此前局部解析器及其测试也由 AI 协助。没有任何用户本人编写、审核或提交的内容被虚构。原始 starter 未被修改；旧版四项测试保留。本迭代未创建公开仓库、任何 Git 提交、包发布或参赛申报材料。工具链由官网提供；许可证仍需用户审阅确认。详细文件级变更见 CHANGELOG.md。
+
+当前 GitHub Actions 配置来自 MoonBit 默认项目模板，附加 Native 检查、构建及合成样例运行步骤；它只在以后你自行创建远程仓库时才会运行。包名 `local/ipv6lab` 是占位名，未发布、未提交 Git 历史，也没有代你创建参赛项目或代写申报材料。许可证由官方模板生成，实际发布前请由你确认授权范围。

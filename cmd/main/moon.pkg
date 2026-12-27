@@ -1,0 +1,5 @@
+import {
+  "local/ipv6lab" @lib,
+}
+
+pkgtype(kind: "executable")

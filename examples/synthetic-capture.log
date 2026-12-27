@@ -1,0 +1,4 @@
+00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8
+00:00:01 IP6 fe80::a > ff02::1: [icmp6 sum ok] ICMP6, router advertisement, length 32
+00:00:02 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length wrong
+tcpdump: synthetic example only

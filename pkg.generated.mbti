@@ -1,0 +1,47 @@
+// Generated file, DON'T EDIT IT
+package "local/ipv6lab"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn analyze(Evidence) -> Array[Finding]
+
+pub fn parse_capture(String) -> CaptureCounts
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CaptureCounts {
+  router_solicitations : UInt32
+  router_advertisements : UInt32
+  malformed_candidates : UInt32
+  ignored_nonblank_lines : UInt32
+}
+pub fn CaptureCounts::to_evidence(Self, Bool?, Bool?) -> Evidence
+
+pub(all) struct Evidence {
+  router_solicitations : UInt32
+  router_advertisements : UInt32
+  non_link_local_address : Bool?
+  default_route : Bool?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Finding {
+  NothingCaptured
+  SolicitationWithoutAdvertisement
+  AdvertisementObserved
+  NoNonLinkLocalAddressObserved
+  NoDefaultRouteObserved
+  ConfigurationPresentReachabilityUntested
+  AddressSnapshotMissing
+  RouteSnapshotMissing
+}
+pub fn Finding::message(Self) -> String
+
+// Type aliases
+
+// Traits
