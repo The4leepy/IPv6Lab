@@ -3,6 +3,7 @@
 Run: python3 tests/test_cli.py path/to/logcheck.exe
 No network, administrator privileges, or real captures required.
 """
+import codecs
 import hashlib
 import json
 import os
@@ -175,6 +176,21 @@ class CliTests(unittest.TestCase):
             result = self.run_cli(fifo)
             self.assertEqual(result.returncode, 3)
             self.assertIn("regular file", result.stderr)
+
+    def test_utf8_signature_unicode_path_and_crlf(self):
+        # Only a single signature at file offset zero is metadata.
+        prefix = codecs.BOM_UTF8
+        original = prefix + RS + b"\r\n" + prefix + RA + b"\r\n" + RA
+        path = self.write("合成样例 01.log", original)
+        result = self.run_cli(path, "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout)["counts"], {
+            "router_solicitations": 1, "router_advertisements": 1,
+            "malformed_candidates": 1, "ignored_nonblank_lines": 0,
+        })
+        self.assertNotIn(path.name, result.stdout)
+        self.assertEqual(path.read_bytes(), original)
 
     def test_invalid_utf8(self):
         result = self.run_cli(self.write("broken.log", RS + b"\n\xff\x80"))

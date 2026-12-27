@@ -76,7 +76,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --json -
 - `capture_parser_test.mbt`：合成解析测试，含伪前缀、异常地址、坏校验和、跨行摘要和不应推断缺失的回归测试。
 - `cmd/main/main.mbt`：原演示入口，用虚构文本演示解析及诊断。
 - `cmd/logcheck/main.mbt`：本地文件 CLI；参数校验、文件读取、编码检查和报告。
-- `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：11 项黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
+- `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
 - `examples/synthetic-capture.log`：完全虚构的文本样例。
 
 RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是路由器通告。只识别到文本摘要，不代表验证或捕获了真实数据包；未识别到 RA 摘要不等于没有 RA；有非链路本地地址和默认路由也不等于已能访问公网。这是程序要始终保持的证据边界。IPv6 地址作用域与路由器发现可参考 IETF 的 [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) 和 [RFC 4861](https://www.rfc-editor.org/rfc/rfc4861.html)。
@@ -90,7 +90,7 @@ RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是�
 00:00:01 IP6 fe80::a > ff02::1: ICMP6, router advertisement, length 16
 ```
 
-结果应为 RS=1、RA=1。解析器检查摘要结构、地址字面量形状（不校验地址用途、可达性）以及十进制长度（RS 至少 8、RA 至少 16，保守上限为 65535）。它不验证实际地址归属、包校验和、抓包真实性或原始 ICMPv6 字节，也不支持多行/截断/本地化/pcap 原始文件或所有 tcpdump 输出变体；不应将计数当作链路真实状态。任意文本拼接或人为仿造即使符合支持形状，也不能证明真实数据包；无关文本和畸形候选分别计数，空白行忽略；CRLF 和 LF 都可处理。每行至多给一个分类。实际网络数据不要直接公开，先制作去标识化的合成样本。
+结果应为 RS=1、RA=1。解析器检查摘要结构、地址字面量形状（不校验地址用途、可达性）以及十进制长度（RS 至少 8、RA 至少 16，保守上限为 65535）。它不验证实际地址归属、包校验和、抓包真实性或原始 ICMPv6 字节，也不支持多行/截断/本地化/pcap 原始文件或所有 tcpdump 输出变体；不应将计数当作链路真实状态。任意文本拼接或人为仿造即使符合支持形状，也不能证明真实数据包；无关文本和畸形候选分别计数，空白行忽略；CRLF 和 LF 都可处理；UTF-8 文本开头允许一个 BOM，其他位置或重复的 BOM 视为内容，不会被全局移除。每行至多给一个分类。实际网络数据不要直接公开，先制作去标识化的合成样本。
 
 ## 下一步由参与者亲自审查与实现
 

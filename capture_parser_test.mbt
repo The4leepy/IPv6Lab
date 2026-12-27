@@ -177,3 +177,22 @@ test "verbose headers accept syntactic hop limits without validating packets" {
     assert_eq(counts.malformed_candidates, 0U)
   }
 }
+
+///|
+test "one BOM is accepted strictly at the beginning of a whole sample" {
+  let bom = "\u{FEFF}"
+  let rs = "IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8"
+  let ra = "IP6 fe80::1 > ff02::1: ICMP6, router advertisement, length 16"
+  assert_eq(@ipv6lab.parse_capture(bom + rs), @ipv6lab.parse_capture(rs))
+  assert_eq(@ipv6lab.parse_capture(bom), @ipv6lab.parse_capture(""))
+  let a = @ipv6lab.parse_capture(bom + rs + "\r\n" + bom + ra + "\n" + ra)
+  assert_eq(a.router_solicitations, 1U)
+  assert_eq(a.router_advertisements, 1U)
+  assert_eq(a.malformed_candidates, 1U)
+  assert_eq(a.ignored_nonblank_lines, 0U)
+  for line in [bom + bom + ra, " " + bom + ra, "\n" + bom + ra, ra + bom] {
+    let counts = @ipv6lab.parse_capture(line)
+    assert_eq(counts.router_advertisements, 0U)
+    assert_eq(counts.malformed_candidates, 1U)
+  }
+}

@@ -257,13 +257,18 @@ fn classify_line(line : StringView) -> PacketLine {
 
 ///|
 /// Count supported summaries in newline-separated text. Blank lines do not
-/// count; CRLF is accepted via per-line whitespace trimming.
+/// count; CRLF is accepted via per-line whitespace trimming. Remove one
+/// optional leading Unicode signature; embedded or repeated BOMs remain data.
 pub fn parse_capture(text : String) -> CaptureCounts {
   let mut rs = 0U
   let mut ra = 0U
   let mut malformed = 0U
   let mut ignored = 0U
-  for line in text.split("\n") {
+  let contents = match text.strip_prefix("\u{FEFF}") {
+    Some(rest) => rest
+    None => text[:]
+  }
+  for line in contents.split("\n") {
     match classify_line(line) {
       Solicitation => rs = rs + 1U
       Advertisement => ra = ra + 1U
