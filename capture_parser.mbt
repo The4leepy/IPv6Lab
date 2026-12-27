@@ -130,6 +130,52 @@ fn supported_ipv6_literal(text : StringView) -> Bool {
 }
 
 ///|
+/// Only the numeric spelling used by the supported tcpdump header is accepted.
+fn header_hex(token : StringView, max_digits : Int32) -> Bool {
+  guard token.strip_prefix("0x") is Some(digits) else { return false }
+  digits.length() > 0 &&
+  digits.length() <= max_digits &&
+  digits.all(fn(c) {
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+  })
+}
+
+///|
+/// Contents of a single verbose parenthesis, not a search for keywords.
+/// Optional class / flowlabel precede hlim. The common tcpdump spelling
+/// puts "payload length:" directly after "(58)", without an intervening comma.
+/// The hop limit is parsed, not used to infer a valid ND packet.
+fn valid_verbose_header(header : StringView) -> Bool {
+  let mut rest = header
+  if rest.strip_prefix("class ") is Some(tail) {
+    guard tail.split_once(", ") is Some((bits, more)) else { return false }
+    guard header_hex(bits, 2) else { return false }
+    rest = more
+  }
+  if rest.strip_prefix("flowlabel ") is Some(tail) {
+    guard tail.split_once(", ") is Some((bits, more)) else { return false }
+    guard header_hex(bits, 5) else { return false }
+    rest = more
+  }
+  guard rest.strip_prefix("hlim ") is Some(tail) else { return false }
+  guard tail.split_once(", ") is Some((hop, proto)) else { return false }
+  guard hop != "" && hop.length() <= 3 else { return false }
+  let mut value = 0
+  for c in hop.iter() {
+    guard c >= '0' && c <= '9' else { return false }
+    value = value * 10 + c.to_int() - '0'.to_int()
+  }
+  guard value <= 255 else { return false }
+  guard proto.strip_prefix("next-header ICMPv6 (58)") is Some(suffix) else {
+    return false
+  }
+  match suffix.strip_prefix(" payload length: ") {
+    Some(length) => valid_length(length, 0)
+    None => suffix == ""
+  }
+}
+
+///|
 /// Prefix must start with explicit IP6 or an HH:MM:SS[.fraction] clock.
 /// Endpoint tokens must be plausible hexadecimal IPv6 literals; optionally
 /// accept tcpdump's verbose header and known "icmp6 sum ok" annotation.
@@ -146,15 +192,11 @@ fn valid_prefix(prefix : StringView) -> Bool {
       rest
     }
   }
-  let endpoint_text = if body.has_prefix("(") {
-    guard body.rev_split_once(") ") is Some((header, endpoints)) else {
+  let endpoint_text = if body.strip_prefix("(") is Some(verbose) {
+    guard verbose.rev_split_once(") ") is Some((header, endpoints)) else {
       return false
     }
-    guard header.has_prefix("(") &&
-      header.contains("hlim ") &&
-      header.contains("next-header ICMPv6") else {
-      return false
-    }
+    guard valid_verbose_header(header) else { return false }
     endpoints
   } else {
     body

@@ -44,7 +44,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-本次 Linux 实测 Native 20 项 MoonBit 单元测试、11 项独立黑盒检查、原 Wasm 15 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+下文示例及 CHANGELOG 中记录的是 Linux 实际运行结果。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
 
 ## 机器可读报告（JSON v1）
 
@@ -73,7 +73,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --json -
 - `ipv6lab.mbt`：`Evidence` 是输入观察值，`analyze` 根据输入生成数组 `Array[Finding]`，`Finding::message` 将发现转换为提示字符串。`None` 表示没有采集对应数据，而 `Some(false)` 表示明确采集后没有发现对应事实。
 - `ipv6lab_test.mbt`：四个独立测试分别覆盖仅识别到 RS、识别到 RA、地址和路由都有、未获得地址快照而已知路由缺失等情况；另有诊断标识映射测试。它们是合成案例。
 - `capture_parser.mbt`：解析合成文本，返回 RS、RA、畸形候选行和无关非空行四类计数，并保留地址、路由快照的未知状态。
-- `capture_parser_test.mbt`：十项合成解析测试，含伪前缀、异常地址、坏校验和、跨行摘要和不应推断缺失的回归测试。
+- `capture_parser_test.mbt`：合成解析测试，含伪前缀、异常地址、坏校验和、跨行摘要和不应推断缺失的回归测试。
 - `cmd/main/main.mbt`：原演示入口，用虚构文本演示解析及诊断。
 - `cmd/logcheck/main.mbt`：本地文件 CLI；参数校验、文件读取、编码检查和报告。
 - `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：11 项黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
@@ -83,7 +83,7 @@ RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是�
 
 ## 可验证的输入约定
 
-只接受类似以下虚构的 tcpdump 英文单行摘要。前缀必须是 `IP6` 或严格 `HH:MM:SS[.fraction]` 后接 `IP6`；允许包含 `hlim` 和 `next-header ICMPv6` 的 verbose 头部以及 `[icmp6 sum ok]` 文本注记。源/目标必须匹配十六进制 IPv6 地址组形状，允许一次 `::` 和简单 `%zone`；IPv4 嵌入形式、主机名、日期型时间戳、跨行或坏校验和候选暂不支持。
+只接受类似以下虚构的 tcpdump 英文单行摘要。前缀必须是 `IP6` 或严格 `HH:MM:SS[.fraction]` 后接 `IP6`；支持的 verbose 头部按字段顺序为可选 `class 0x…`（1–2 位十六进制）、可选 `flowlabel 0x…`（1–5 位）、必需 `hlim N`（1–3 位十进制，0–255）和必需 `next-header ICMPv6 (58)`；最后可紧接空格和 `payload length: N`（0–65535），也支持 `[icmp6 sum ok]` 文本注记。未知字段、相似字段名或无效值不作为受支持摘要。合法的非 255 跳限仍可被当作文本摘要识别，不代表数据包符合邻居发现协议。源/目标必须匹配十六进制 IPv6 地址组形状，允许一次 `::` 和简单 `%zone`；IPv4 嵌入形式、主机名、日期型时间戳、跨行或坏校验和候选暂不支持。
 
 ```
 00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8

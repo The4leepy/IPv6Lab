@@ -141,3 +141,39 @@ test "wrapped summary is unsupported and not evidence of absence" {
   assert_eq(first.code(), "no_supported_summary_recognized")
   assert_true(first.message().contains("cannot infer absence"))
 }
+
+///|
+test "verbose fields are exact, ordered and bounded; invalid text is not RA" {
+  let prefix = "IP6 ("
+  let suffix = ") fe80::1 > ff02::1: ICMP6, router advertisement, length 16"
+  for
+    header in [
+      "not-a-hlim X, not-next-header ICMPv6BAD", "hlim X, next-header ICMPv6 (58)",
+      "hlim 256, next-header ICMPv6 (58)", "hlim -1, next-header ICMPv6 (58)", "hlim 255, hlim 0, next-header ICMPv6 (58)",
+      "hlim 255, not-next-header ICMPv6 (58)", "hlim 255, next-header ICMPv6BAD (58)",
+      "hlim 255, next-header ICMPv6 (6)", "hlim 255, next-header ICMPv6 (58) extra",
+      "hlim 255, next-header ICMPv6 (58) payload length: 65536", "class 0x100, hlim 255, next-header ICMPv6 (58)",
+      "flowlabel 0xg, hlim 255, next-header ICMPv6 (58)",
+    ] {
+    let counts = @ipv6lab.parse_capture(prefix + header + suffix)
+    assert_eq(counts.router_advertisements, 0U)
+    assert_eq(counts.malformed_candidates, 1U)
+  }
+}
+
+///|
+test "verbose headers accept syntactic hop limits without validating packets" {
+  for
+    header in [
+      "hlim 0, next-header ICMPv6 (58)", "hlim 1, next-header ICMPv6 (58) payload length: 16",
+      "class 0xF0, flowlabel 0xabcde, hlim 254, next-header ICMPv6 (58) payload length: 16",
+      "hlim 255, next-header ICMPv6 (58)",
+    ] {
+    let line = "IP6 (" +
+      header +
+      ") fe80::1 > ff02::1: ICMP6, router advertisement, length 16"
+    let counts = @ipv6lab.parse_capture(line)
+    assert_eq(counts.router_advertisements, 1U)
+    assert_eq(counts.malformed_candidates, 0U)
+  }
+}
