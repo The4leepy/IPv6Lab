@@ -43,3 +43,16 @@ test "invalid arguments rejected" {
     )
   }
 }
+
+///|
+test "json is opt-in and may be combined with snapshots" {
+  let plain = parse_options(["x"][:])
+  assert_false(plain.json)
+  let machine = parse_options(["x", "--json", "--route", "absent"][:])
+  assert_true(machine.json)
+  assert_eq(machine.route, Some(false))
+  assert_true(
+    (Ok(parse_options(["x", "--json", "--json"][:])) catch { e => Err(e) })
+    is Err(InvalidArguments),
+  )
+}

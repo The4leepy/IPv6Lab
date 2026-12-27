@@ -1,4 +1,4 @@
-# IPv6Lab — private offline CLI iteration
+# IPv6Lab — private offline CLI and JSON report
 
 这不是参赛申报书或可直接投稿的成品。它是一份由 AI 协助编写的 MoonBit 小型学习材料；公开发布或用于参赛前，必须由实际参与者审查、开发和负责。
 
@@ -44,7 +44,29 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-本次 Linux 实测 Native 15 项 MoonBit 单元测试、8 项独立黑盒检查、原 Wasm 11 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+本次 Linux 实测 Native 17 项 MoonBit 单元测试、10 项独立黑盒检查、原 Wasm 12 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+
+## 机器可读报告（JSON v1）
+
+```sh
+moon run --target native cmd/logcheck -- examples/synthetic-capture.log --json --route absent
+```
+
+增加 `--json` 后，成功时标准输出只含一个 JSON 对象，不包含原始日志或本地路径；它适合脚本处理、保存结构化结果或将来集成界面。默认文本输出不变。错误仍使用 stderr 与退出码 2/3，失败时不输出 JSON 对象；`--help` 独立使用时保持文本。
+
+字段约定：
+
+| 字段 | 类型与含义 |
+| --- | --- |
+| `schema_version` | 整数，当前为 1 |
+| `sample_kind` | 固定 `offline_text` |
+| `reachability_tested` | 固定 `false`，明确未测试网络连通性 |
+| `counts` | 四个非负整数：`router_solicitations`、`router_advertisements`、`malformed_candidates`、`ignored_nonblank_lines` |
+| `snapshots` | `non_link_local_address` 与 `default_route`，值为 true、false 或 null（未知） |
+| `finding_records` | 数组，每项含稳定 `code` 和供人阅读的 `message` |
+| `warning_codes` | 字符串数组；`no_supported_summary` 表示没有受支持记录，`malformed_candidate_lines` 表示有被拒绝的候选行 |
+
+编程时请使用稳定 `code`（`Finding::code` 中明确定义的映射），而不是匹配英文 `message`。JSON 结构本身不表示网络故障根因，计数也仅是支持范围内的文本观测。
 
 ## 源代码导览
 
@@ -54,7 +76,7 @@ python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 - `capture_parser_test.mbt`：七项合成解析测试。
 - `cmd/main/main.mbt`：原演示入口，用虚构文本演示解析及诊断。
 - `cmd/logcheck/main.mbt`：本地文件 CLI；参数校验、文件读取、编码检查和报告。
-- `cmd/logcheck/options_wbtest.mbt`：4 项新参数测试；`tests/test_cli.py`：8 项黑盒测试。
+- `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：10 项黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
 - `examples/synthetic-capture.log`：完全虚构的文本样例。
 
 RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是路由器通告。有限时间内没有捕获到 RA 不等于网络永远不会通告；有非链路本地地址和默认路由也不等于已能访问公网。这是程序要始终保持的证据边界。IPv6 地址作用域与路由器发现可参考 IETF 的 [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) 和 [RFC 4861](https://www.rfc-editor.org/rfc/rfc4861.html)。
@@ -80,6 +102,6 @@ RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是�
 
 ## 协作来源与变更记录
 
-本版本基于此前 AI 协助的私有学习 starter 与解析器。用户亲自选择下一步做本地文件输入和 CLI；Dr. Apple（AI）协助实现 Native CLI、参数与黑盒测试、样例及本页技术说明；此前局部解析器及其测试也由 AI 协助。没有任何用户本人编写、审核或提交的内容被虚构。原始 starter 未被修改；旧版四项测试保留。本迭代未创建公开仓库、任何 Git 提交、包发布或参赛申报材料。工具链由官网提供；许可证仍需用户审阅确认。详细文件级变更见 CHANGELOG.md。
+本版本基于此前 AI 协助的私有学习 starter 与解析器。用户亲自选择下一步做本地文件输入和 CLI；Dr. Apple（AI）协助实现 Native CLI、参数与黑盒测试、样例及本页技术说明；此前局部解析器及其测试也由 AI 协助。本轮新增 JSON 输出及稳定诊断标识、测试和说明也由 AI 协助；未虚构任何用户本人编写、审核或提交的内容。原始 starter 未被修改；旧版四项测试保留。早期 ZIP 迭代没有 Git 历史；现已从验证过的 CLI ZIP 建立真实私有 Git 基线，AI 协助的工程修改使用明确 AI 作者身份记录，不倒填时间、不重构历史、不拆分凑数。未创建公开仓库、包发布或参赛申报材料。工具链由官网提供；许可证仍需用户审阅确认。详细文件级变更见 CHANGELOG.md。
 
-当前 GitHub Actions 配置来自 MoonBit 默认项目模板，附加 Native 检查、构建及合成样例运行步骤；它只在以后你自行创建远程仓库时才会运行。包名 `local/ipv6lab` 是占位名，未发布、未提交 Git 历史，也没有代你创建参赛项目或代写申报材料。许可证由官方模板生成，实际发布前请由你确认授权范围。
+当前 GitHub Actions 配置来自 MoonBit 默认项目模板，附加 Native 检查、构建及合成样例运行步骤；它只在以后你自行创建远程仓库时才会运行。包名 `local/ipv6lab` 是占位名，未发布；私有 Git 历史可以审阅，但未创建公网仓库或代写申报材料。许可证由官方模板生成，实际发布前请由你确认授权范围。

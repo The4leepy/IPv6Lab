@@ -40,6 +40,7 @@ pub(all) enum Finding {
   AddressSnapshotMissing
   RouteSnapshotMissing
 }
+pub fn Finding::code(Self) -> String
 pub fn Finding::message(Self) -> String
 
 // Type aliases

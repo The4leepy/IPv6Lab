@@ -4,6 +4,7 @@ Run: python3 tests/test_cli.py path/to/logcheck.exe
 No network, administrator privileges, or real captures required.
 """
 import hashlib
+import json
 import os
 import pathlib
 import subprocess
@@ -72,6 +73,61 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("ignored=1", result.stdout)
         self.assertIn("no supported RS/RA summary recognized", result.stdout)
+
+    def test_json_schema_and_unknown_snapshot(self):
+        path = self.write("private path.log", RS + b"\n" + RA + b"\n"
+                          b"IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length x\n"
+                          b"private raw marker (synthetic)\n")
+        result = self.run_cli(path, "--json", "--route", "absent")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        document = json.loads(result.stdout)
+        self.assertEqual(set(document), {
+            "schema_version", "sample_kind", "reachability_tested",
+            "counts", "snapshots", "finding_records", "warning_codes",
+        })
+        self.assertEqual(document["schema_version"], 1)
+        self.assertEqual(document["sample_kind"], "offline_text")
+        self.assertIs(document["reachability_tested"], False)
+        self.assertEqual(document["counts"], {
+            "router_solicitations": 1, "router_advertisements": 1,
+            "malformed_candidates": 1, "ignored_nonblank_lines": 1,
+        })
+        self.assertIsNone(document["snapshots"]["non_link_local_address"])
+        self.assertIs(document["snapshots"]["default_route"], False)
+        self.assertEqual([item["code"] for item in document["finding_records"]], [
+            "advertisement_observed", "address_snapshot_missing",
+            "no_default_route_observed",
+        ])
+        self.assertTrue(all(isinstance(item["message"], str) and item["message"]
+                            for item in document["finding_records"]))
+        self.assertEqual(document["warning_codes"], ["malformed_candidate_lines"])
+        for private in [str(path), "private raw marker", "fe80"]:
+            self.assertNotIn(private, result.stdout)
+
+    def test_json_unsupported_sample_and_failure_contract(self):
+        path = self.write("invalid.log", b"IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length x\n")
+        result = self.run_cli(path, "--address", "present", "--route", "present", "--json")
+        self.assertEqual(result.returncode, 0)
+        data = json.loads(result.stdout)
+        self.assertIs(data["reachability_tested"], False)
+        self.assertEqual(data["snapshots"], {
+            "non_link_local_address": True, "default_route": True,
+        })
+        self.assertEqual(data["warning_codes"], [
+            "no_supported_summary", "malformed_candidate_lines",
+        ])
+        self.assertEqual([item["code"] for item in data["finding_records"]], [
+            "nothing_captured", "configuration_present_reachability_untested",
+        ])
+        for args, expected in [
+            ((path, "--json", "--json"), 2),
+            ((self.root / "notfound.log", "--json"), 3),
+        ]:
+            failure = self.run_cli(*args)
+            self.assertEqual(failure.returncode, expected)
+            self.assertEqual(failure.stdout, "")
+            self.assertTrue(failure.stderr)
 
     def test_missing_and_directory(self):
         missing = self.run_cli(self.root / "missing.log")

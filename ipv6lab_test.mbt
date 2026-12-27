@@ -58,3 +58,22 @@ test "known missing route is distinct from missing snapshot" {
     is [NothingCaptured, AddressSnapshotMissing, NoDefaultRouteObserved],
   )
 }
+
+///|
+test "stable finding codes cover each variant" {
+  let findings : Array[@ipv6lab.Finding] = [
+    NothingCaptured,
+    SolicitationWithoutAdvertisement,
+    AdvertisementObserved,
+    NoNonLinkLocalAddressObserved,
+    NoDefaultRouteObserved,
+    ConfigurationPresentReachabilityUntested,
+    AddressSnapshotMissing,
+    RouteSnapshotMissing,
+  ]
+  assert_eq(findings.map(fn(finding) { finding.code() }), [
+    "nothing_captured", "solicitation_without_advertisement", "advertisement_observed",
+    "no_non_link_local_address_observed", "no_default_route_observed", "configuration_present_reachability_untested",
+    "address_snapshot_missing", "route_snapshot_missing",
+  ])
+}

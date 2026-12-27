@@ -72,3 +72,20 @@ pub fn Finding::message(self : Finding) -> String {
     RouteSnapshotMissing => "No route snapshot was supplied."
   }
 }
+
+///|
+/// Stable machine-readable identifier. Unlike prose, callers may compare
+/// this value without depending on English presentation.
+pub fn Finding::code(self : Finding) -> String {
+  match self {
+    NothingCaptured => "nothing_captured"
+    SolicitationWithoutAdvertisement => "solicitation_without_advertisement"
+    AdvertisementObserved => "advertisement_observed"
+    NoNonLinkLocalAddressObserved => "no_non_link_local_address_observed"
+    NoDefaultRouteObserved => "no_default_route_observed"
+    ConfigurationPresentReachabilityUntested =>
+      "configuration_present_reachability_untested"
+    AddressSnapshotMissing => "address_snapshot_missing"
+    RouteSnapshotMissing => "route_snapshot_missing"
+  }
+}
