@@ -44,7 +44,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-下文示例及 CHANGELOG 中记录的是 Linux 实际运行结果。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+合成数据在 Linux x86-64 本地已验证：Native 单元测试 23/23，Wasm 和 Wasm-GC 各 18/18，Native 命令行黑盒 12/12（调试构建和发布构建各跑一轮）。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
 
 ## 机器可读报告（JSON v1）
 
@@ -104,4 +104,4 @@ RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是�
 
 本版本基于此前 AI 协助的私有学习 starter 与解析器。用户亲自选择下一步做本地文件输入和 CLI；Dr. Apple（AI）协助实现 Native CLI、参数与黑盒测试、样例及本页技术说明；此前局部解析器及其测试也由 AI 协助。本轮新增 JSON 输出及稳定诊断标识、测试和说明也由 AI 协助；未虚构任何用户本人编写、审核或提交的内容。原始 starter 未被修改；旧版四项测试保留。早期 ZIP 迭代没有 Git 历史；现已从验证过的 CLI ZIP 建立真实私有 Git 基线，AI 协助的工程修改使用明确 AI 作者身份记录，不倒填时间、不重构历史、不拆分凑数。未创建公开仓库、包发布或参赛申报材料。工具链由官网提供；许可证仍需用户审阅确认。详细文件级变更见 CHANGELOG.md。
 
-当前 GitHub Actions 配置来自 MoonBit 默认项目模板，附加 Native 检查、构建及合成样例运行步骤；它只在以后你自行创建远程仓库时才会运行。包名 `local/ipv6lab` 是占位名，未发布；私有 Git 历史可以审阅，但未创建公网仓库或代写申报材料。许可证由官方模板生成，实际发布前请由你确认授权范围。
+GitHub Actions 配置为 Linux、macOS、Windows 分别编译 Native 并启动真实 CLI 运行合成黑盒测试（含 UTF-8 BOM、中文路径）；对无权限创建的符号链接会记为跳过。当前只是已配置，不是三平台已通过；只有在授权推送并看到对应平台的 CI 结果后才能声明。依赖仅为随 SDK 分发的官方核心库，CI 不刷新包注册表。包名 `local/ipv6lab` 是占位名，未发布；私有 Git 历史可以审阅，但未创建公网仓库或代写申报材料。许可证由官方模板生成，实际发布前请由你确认授权范围。

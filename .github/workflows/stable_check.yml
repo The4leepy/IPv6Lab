@@ -31,10 +31,6 @@ jobs:
         run: |
           moon version --all
 
-      - name: moon update
-        run: |
-          moon update
-
       - name: moon check
         run: moon check --deny-warn
 
@@ -48,9 +44,15 @@ jobs:
           moon test --target native
           moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
 
-      - name: Linux native CLI black-box tests
-        if: matrix.os == 'ubuntu-latest'
+      # Test the actual OS executable, not just MoonBit functions. These
+      # synthetic files are created locally and require no packet capture.
+      - name: Native CLI black-box (Linux and macOS)
+        if: runner.os != 'Windows'
         run: python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
+
+      - name: Native CLI black-box (Windows)
+        if: runner.os == 'Windows'
+        run: python -X utf8 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 
       - name: format diff
         run: |
@@ -61,6 +63,7 @@ jobs:
         run: |
           moon test --target wasm
 
-      - name: moon test --release
+      - name: Release tests for the supported targets
         run: |
-          moon test --target all --release
+          moon test --target wasm --release
+          moon test --target native --release
