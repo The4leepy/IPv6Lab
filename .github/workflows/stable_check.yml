@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: check (${{ matrix.os }})
@@ -15,8 +18,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     continue-on-error: false
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install MoonBit toolchain
         uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
@@ -39,7 +45,12 @@ jobs:
         run: |
           moon check --target native --deny-warn
           moon build --target native
+          moon test --target native
           moon run --target native cmd/logcheck -- examples/synthetic-capture.log --address present --route absent
+
+      - name: Linux native CLI black-box tests
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 
       - name: format diff
         run: |
@@ -48,7 +59,7 @@ jobs:
 
       - name: moon test
         run: |
-          moon test --target all
+          moon test --target wasm
 
       - name: moon test --release
         run: |

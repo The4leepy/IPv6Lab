@@ -14,9 +14,9 @@ pub(all) struct Evidence {
 /// (None) is deliberately not treated as a negative observation.
 #derive(Eq, Debug)
 pub(all) enum Finding {
-  NothingCaptured
-  SolicitationWithoutAdvertisement
-  AdvertisementObserved
+  NoSupportedSummaryRecognized
+  SolicitationSummaryWithoutAdvertisementSummary
+  AdvertisementSummaryRecognized
   NoNonLinkLocalAddressObserved
   NoDefaultRouteObserved
   ConfigurationPresentReachabilityUntested
@@ -29,11 +29,11 @@ pub(all) enum Finding {
 pub fn analyze(evidence : Evidence) -> Array[Finding] {
   let findings : Array[Finding] = []
   if evidence.router_advertisements > 0U {
-    findings.push(AdvertisementObserved)
+    findings.push(AdvertisementSummaryRecognized)
   } else if evidence.router_solicitations > 0U {
-    findings.push(SolicitationWithoutAdvertisement)
+    findings.push(SolicitationSummaryWithoutAdvertisementSummary)
   } else {
-    findings.push(NothingCaptured)
+    findings.push(NoSupportedSummaryRecognized)
   }
   match evidence.non_link_local_address {
     Some(false) => findings.push(NoNonLinkLocalAddressObserved)
@@ -56,12 +56,12 @@ pub fn analyze(evidence : Evidence) -> Array[Finding] {
 /// Human-readable report strings are intentionally cautious.
 pub fn Finding::message(self : Finding) -> String {
   match self {
-    NothingCaptured =>
-      "No router solicitation or advertisement was observed in this sample."
-    SolicitationWithoutAdvertisement =>
-      "Solicitation observed; no advertisement was captured in this sample."
-    AdvertisementObserved =>
-      "At least one router advertisement was captured; this alone does not prove IPv6 connectivity."
+    NoSupportedSummaryRecognized =>
+      "No supported RS/RA summary recognized in this text; cannot infer absence from the sample."
+    SolicitationSummaryWithoutAdvertisementSummary =>
+      "Recognized RS summary; no supported RA summary recognized in this text. Cannot infer absence of RA."
+    AdvertisementSummaryRecognized =>
+      "Recognized at least one supported RA summary; this does not verify a real packet or IPv6 connectivity."
     NoNonLinkLocalAddressObserved =>
       "The host snapshot contains no non-link-local address."
     NoDefaultRouteObserved =>
@@ -78,9 +78,10 @@ pub fn Finding::message(self : Finding) -> String {
 /// this value without depending on English presentation.
 pub fn Finding::code(self : Finding) -> String {
   match self {
-    NothingCaptured => "nothing_captured"
-    SolicitationWithoutAdvertisement => "solicitation_without_advertisement"
-    AdvertisementObserved => "advertisement_observed"
+    NoSupportedSummaryRecognized => "no_supported_summary_recognized"
+    SolicitationSummaryWithoutAdvertisementSummary =>
+      "solicitation_summary_without_advertisement_summary"
+    AdvertisementSummaryRecognized => "advertisement_summary_recognized"
     NoNonLinkLocalAddressObserved => "no_non_link_local_address_observed"
     NoDefaultRouteObserved => "no_default_route_observed"
     ConfigurationPresentReachabilityUntested =>

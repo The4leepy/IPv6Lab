@@ -31,9 +31,9 @@ pub(all) struct Evidence {
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Finding {
-  NothingCaptured
-  SolicitationWithoutAdvertisement
-  AdvertisementObserved
+  NoSupportedSummaryRecognized
+  SolicitationSummaryWithoutAdvertisementSummary
+  AdvertisementSummaryRecognized
   NoNonLinkLocalAddressObserved
   NoDefaultRouteObserved
   ConfigurationPresentReachabilityUntested

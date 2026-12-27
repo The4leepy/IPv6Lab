@@ -96,7 +96,7 @@ class CliTests(unittest.TestCase):
         self.assertIsNone(document["snapshots"]["non_link_local_address"])
         self.assertIs(document["snapshots"]["default_route"], False)
         self.assertEqual([item["code"] for item in document["finding_records"]], [
-            "advertisement_observed", "address_snapshot_missing",
+            "advertisement_summary_recognized", "address_snapshot_missing",
             "no_default_route_observed",
         ])
         self.assertTrue(all(isinstance(item["message"], str) and item["message"]
@@ -118,7 +118,7 @@ class CliTests(unittest.TestCase):
             "no_supported_summary", "malformed_candidate_lines",
         ])
         self.assertEqual([item["code"] for item in data["finding_records"]], [
-            "nothing_captured", "configuration_present_reachability_untested",
+            "no_supported_summary_recognized", "configuration_present_reachability_untested",
         ])
         for args, expected in [
             ((path, "--json", "--json"), 2),
@@ -128,6 +128,27 @@ class CliTests(unittest.TestCase):
             self.assertEqual(failure.returncode, expected)
             self.assertEqual(failure.stdout, "")
             self.assertTrue(failure.stderr)
+
+    def test_review_regression_no_false_advertisement_or_absence(self):
+        raw = (b"warning: IP6 junk > nonsense: ICMP6, router advertisement, length 32\n"
+               b"IP6 fe80::a > ff02::1:\n"
+               b"    ICMP6, router advertisement, length 32\n")
+        path = self.write("unsupported.log", raw)
+        text = self.run_cli(path)
+        self.assertEqual(text.returncode, 0)
+        self.assertIn("RA=0", text.stdout)
+        self.assertIn("No supported RS/RA summary recognized", text.stdout)
+        self.assertIn("cannot infer absence", text.stdout)
+        self.assertNotIn("was captured", text.stdout)
+        machine = self.run_cli(path, "--json")
+        data = json.loads(machine.stdout)
+        self.assertEqual(data["counts"]["router_advertisements"], 0)
+        self.assertEqual(data["counts"]["malformed_candidates"], 2)
+        self.assertEqual(data["counts"]["ignored_nonblank_lines"], 1)
+        self.assertEqual(data["finding_records"][0]["code"], "no_supported_summary_recognized")
+        genuine_text = self.run_cli(self.write("rs.log", RS))
+        self.assertIn("no supported RA summary recognized", genuine_text.stdout)
+        self.assertIn("Cannot infer absence of RA", genuine_text.stdout)
 
     def test_missing_and_directory(self):
         missing = self.run_cli(self.root / "missing.log")

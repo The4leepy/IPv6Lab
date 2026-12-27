@@ -61,7 +61,11 @@ test "minimum/maximum valid lengths, no inference from capture only" {
   assert_eq(actual.malformed_candidates, 1U)
   assert_true(
     @ipv6lab.analyze(actual.to_evidence(None, None))
-    is [AdvertisementObserved, AddressSnapshotMissing, RouteSnapshotMissing],
+    is [
+      AdvertisementSummaryRecognized,
+      AddressSnapshotMissing,
+      RouteSnapshotMissing,
+    ],
   )
 }
 
@@ -89,4 +93,51 @@ test "incomplete and lookalike records are not captured evidence" {
   assert_eq(actual.router_advertisements, 0U)
   assert_eq(actual.malformed_candidates, 5U)
   assert_eq(actual.ignored_nonblank_lines, 1U)
+}
+
+///|
+test "reject fake prefixes, garbage endpoints and bad checksum candidates" {
+  let actual = @ipv6lab.parse_capture(
+    "warning: IP6 junk > nonsense: ICMP6, router advertisement, length 32\n" +
+    "warning: IP6 fe80::1 > ff02::2: ICMP6, router advertisement, length 32\n" +
+    "IP6 junk > nonsense: ICMP6, router advertisement, length 32\n" +
+    "99:09:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8\n" +
+    "IP6 fe80:::1 > ff02::2: ICMP6, router solicitation, length 8\n" +
+    "IP6 fe80::1 > ff02::2: [bad icmp6 cksum 0xabcd -> 0x1234] ICMP6, router advertisement, length 32\n" +
+    "IP6 1:2:3:4:5:6:7:8:9 > ff02::2: ICMP6, router solicitation, length 8\n" +
+    "IP6 fe80::1 > ff02::2: random text ICMP6, router advertisement, length 32",
+  )
+  assert_eq(actual.router_solicitations, 0U)
+  assert_eq(actual.router_advertisements, 0U)
+  assert_eq(actual.malformed_candidates, 8U)
+  assert_eq(actual.ignored_nonblank_lines, 0U)
+}
+
+///|
+test "supported literal shapes and fractional clock" {
+  let actual = @ipv6lab.parse_capture(
+    "23:59:59.001234567 IP6 FE80::1%en0 > ff02::2: ICMP6, router solicitation, length 8\n" +
+    "IP6 :: > ff02::2: ICMP6, router solicitation, length 8\n" +
+    "IP6 2001:db8:1:2:3:4:5:6 > ff02::1: [icmp6 sum ok] ICMP6, router advertisement, length 32\n" +
+    "IP6 2001:db8::1::2 > ff02::1: ICMP6, router advertisement, length 16",
+  )
+  assert_eq(actual.router_solicitations, 2U)
+  assert_eq(actual.router_advertisements, 1U)
+  assert_eq(actual.malformed_candidates, 1U)
+}
+
+///|
+test "wrapped summary is unsupported and not evidence of absence" {
+  let parsed = @ipv6lab.parse_capture(
+    "00:00:00 IP6 (hlim 255, next-header ICMPv6 (58)) fe80::a > ff02::1:\n" +
+    "    ICMP6, router advertisement, length 32",
+  )
+  assert_eq(parsed.router_advertisements, 0U)
+  assert_eq(parsed.malformed_candidates, 1U)
+  assert_eq(parsed.ignored_nonblank_lines, 1U)
+  guard @ipv6lab.analyze(parsed.to_evidence(None, None)) is [first, ..] else {
+    fail("missing finding")
+  }
+  assert_eq(first.code(), "no_supported_summary_recognized")
+  assert_true(first.message().contains("cannot infer absence"))
 }

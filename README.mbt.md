@@ -44,7 +44,7 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --addres
 python3 tests/test_cli.py _build/native/debug/build/cmd/logcheck/logcheck.exe
 ```
 
-本次 Linux 实测 Native 17 项 MoonBit 单元测试、10 项独立黑盒检查、原 Wasm 12 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
+本次 Linux 实测 Native 20 项 MoonBit 单元测试、11 项独立黑盒检查、原 Wasm 15 项单元测试全部通过。Windows/macOS 原生及 CI 远程运行未验证。CLI 入口故意只声明 Native 支持，不承诺 Wasm/JS 文件系统可用；原纯文本解析与演示仍保留 Wasm 后端。
 
 ## 机器可读报告（JSON v1）
 
@@ -66,31 +66,31 @@ moon run --target native cmd/logcheck -- examples/synthetic-capture.log --json -
 | `finding_records` | 数组，每项含稳定 `code` 和供人阅读的 `message` |
 | `warning_codes` | 字符串数组；`no_supported_summary` 表示没有受支持记录，`malformed_candidate_lines` 表示有被拒绝的候选行 |
 
-编程时请使用稳定 `code`（`Finding::code` 中明确定义的映射），而不是匹配英文 `message`。JSON 结构本身不表示网络故障根因，计数也仅是支持范围内的文本观测。
+编程时请使用当前版本定义的 `code`（`Finding::code`），而不是匹配英文 `message`。此次预发布纠错将三个捕获语义标识替换为 `no_supported_summary_recognized`、`solicitation_summary_without_advertisement_summary`、`advertisement_summary_recognized`；旧版私有 JSON 原型尚未公开发布。JSON 结构本身不表示网络故障根因，计数也仅是支持范围内的文本观测。
 
 ## 源代码导览
 
 - `ipv6lab.mbt`：`Evidence` 是输入观察值，`analyze` 根据输入生成数组 `Array[Finding]`，`Finding::message` 将发现转换为提示字符串。`None` 表示没有采集对应数据，而 `Some(false)` 表示明确采集后没有发现对应事实。
-- `ipv6lab_test.mbt`：四个独立测试分别覆盖仅观察到 RS、观察到 RA、地址和路由都有、未获得地址快照而已知路由缺失等情况。它们是合成案例。
+- `ipv6lab_test.mbt`：四个独立测试分别覆盖仅识别到 RS、识别到 RA、地址和路由都有、未获得地址快照而已知路由缺失等情况；另有诊断标识映射测试。它们是合成案例。
 - `capture_parser.mbt`：解析合成文本，返回 RS、RA、畸形候选行和无关非空行四类计数，并保留地址、路由快照的未知状态。
-- `capture_parser_test.mbt`：七项合成解析测试。
+- `capture_parser_test.mbt`：十项合成解析测试，含伪前缀、异常地址、坏校验和、跨行摘要和不应推断缺失的回归测试。
 - `cmd/main/main.mbt`：原演示入口，用虚构文本演示解析及诊断。
 - `cmd/logcheck/main.mbt`：本地文件 CLI；参数校验、文件读取、编码检查和报告。
-- `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：10 项黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
+- `cmd/logcheck/options_wbtest.mbt`：5 项参数测试；`tests/test_cli.py`：11 项黑盒测试，包括 JSON 可解析性、结构契约、隐私、未知状态和错误退出。
 - `examples/synthetic-capture.log`：完全虚构的文本样例。
 
-RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是路由器通告。有限时间内没有捕获到 RA 不等于网络永远不会通告；有非链路本地地址和默认路由也不等于已能访问公网。这是程序要始终保持的证据边界。IPv6 地址作用域与路由器发现可参考 IETF 的 [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) 和 [RFC 4861](https://www.rfc-editor.org/rfc/rfc4861.html)。
+RS（Router Solicitation）是路由器请求，RA（Router Advertisement）是路由器通告。只识别到文本摘要，不代表验证或捕获了真实数据包；未识别到 RA 摘要不等于没有 RA；有非链路本地地址和默认路由也不等于已能访问公网。这是程序要始终保持的证据边界。IPv6 地址作用域与路由器发现可参考 IETF 的 [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) 和 [RFC 4861](https://www.rfc-editor.org/rfc/rfc4861.html)。
 
 ## 可验证的输入约定
 
-只接受类似以下虚构的 tcpdump 英文单行摘要（`[icmp6 sum ok]` 和 IPv6 头部详情允许出现）：
+只接受类似以下虚构的 tcpdump 英文单行摘要。前缀必须是 `IP6` 或严格 `HH:MM:SS[.fraction]` 后接 `IP6`；允许包含 `hlim` 和 `next-header ICMPv6` 的 verbose 头部以及 `[icmp6 sum ok]` 文本注记。源/目标必须匹配十六进制 IPv6 地址组形状，允许一次 `::` 和简单 `%zone`；IPv4 嵌入形式、主机名、日期型时间戳、跨行或坏校验和候选暂不支持。
 
 ```
 00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8
 00:00:01 IP6 fe80::a > ff02::1: ICMP6, router advertisement, length 16
 ```
 
-结果应为 RS=1、RA=1。解析器检查摘要标记以及十进制长度（RS 至少 8、RA 至少 16，保守上限为 65535）。它没有解析地址有效性、包校验和、抓包真实性或原始 ICMPv6 字节，也不支持多行/截断/本地化/pcap 原始文件或所有 tcpdump 输出变体；不应将计数当作链路真实状态。无关文本和畸形候选分别计数，空白行忽略；CRLF 和 LF 都可处理。每行至多给一个分类。实际网络数据不要直接公开，先制作去标识化的合成样本。
+结果应为 RS=1、RA=1。解析器检查摘要结构、地址字面量形状（不校验地址用途、可达性）以及十进制长度（RS 至少 8、RA 至少 16，保守上限为 65535）。它不验证实际地址归属、包校验和、抓包真实性或原始 ICMPv6 字节，也不支持多行/截断/本地化/pcap 原始文件或所有 tcpdump 输出变体；不应将计数当作链路真实状态。任意文本拼接或人为仿造即使符合支持形状，也不能证明真实数据包；无关文本和畸形候选分别计数，空白行忽略；CRLF 和 LF 都可处理。每行至多给一个分类。实际网络数据不要直接公开，先制作去标识化的合成样本。
 
 ## 下一步由参与者亲自审查与实现
 

@@ -1,5 +1,5 @@
 ///|
-/// Counts of packet-summary lines in a finite text sample, plus lines that
+/// Counts of supported summary lines in a finite text sample, plus lines that
 /// were not interpreted. This is not packet validation or a live capture.
 #derive(Eq, Debug)
 pub(all) struct CaptureCounts {
@@ -34,6 +34,143 @@ fn valid_length(text : StringView, minimum : Int32) -> Bool {
 }
 
 ///|
+fn decimal_value(text : StringView) -> Int32? {
+  if text == "" || text.length() > 2 {
+    return None
+  }
+  let mut value = 0
+  for c in text.iter() {
+    if c < '0' || c > '9' {
+      return None
+    }
+    value = value * 10 + c.to_int() - '0'.to_int()
+  }
+  Some(value)
+}
+
+///|
+fn valid_clock(text : StringView) -> Bool {
+  let (clock, fraction) = match text.split_once(".") {
+    Some((clock, frac)) => (clock, Some(frac))
+    None => (text, None)
+  }
+  if fraction is Some(frac) {
+    if frac == "" ||
+      frac.length() > 9 ||
+      !frac.all(fn(c) { c >= '0' && c <= '9' }) {
+      return false
+    }
+  }
+  let pieces = clock.split(":").collect()
+  guard pieces is [h, m, s] else { return false }
+  guard h.length() == 2 && m.length() == 2 && s.length() == 2 else {
+    return false
+  }
+  match (decimal_value(h), decimal_value(m), decimal_value(s)) {
+    (Some(hh), Some(mm), Some(ss)) => hh < 24 && mm < 60 && ss < 60
+    _ => false
+  }
+}
+
+///|
+fn hex_groups(text : StringView) -> Int32? {
+  if text == "" {
+    return Some(0)
+  }
+  let mut count = 0
+  for group in text.split(":") {
+    if group == "" ||
+      group.length() > 4 ||
+      !group.all(fn(c) {
+        (c >= '0' && c <= '9') ||
+        (c >= 'a' && c <= 'f') ||
+        (c >= 'A' && c <= 'F')
+      }) {
+      return None
+    }
+    count = count + 1
+  }
+  Some(count)
+}
+
+///|
+/// Conservative literal syntax: hexadecimal IPv6 groups, optional one ::,
+/// optional simple scoped zone. IPv4-embedded/hostnames are out of scope.
+fn supported_ipv6_literal(text : StringView) -> Bool {
+  let address = match text.split_once("%") {
+    Some((address, zone)) => {
+      guard zone != "" &&
+        zone.all(fn(c) {
+          (c >= '0' && c <= '9') ||
+          (c >= 'a' && c <= 'z') ||
+          (c >= 'A' && c <= 'Z') ||
+          c == '_' ||
+          c == '-' ||
+          c == '.'
+        }) else {
+        return false
+      }
+      address
+    }
+    None => text
+  }
+  guard address.contains(":") else { return false }
+  match address.split_once("::") {
+    Some((left, right)) =>
+      match (hex_groups(left), hex_groups(right)) {
+        (Some(l), Some(r)) => l + r < 8
+        _ => false
+      }
+    None =>
+      match hex_groups(address) {
+        Some(n) => n == 8
+        None => false
+      }
+  }
+}
+
+///|
+/// Prefix must start with explicit IP6 or an HH:MM:SS[.fraction] clock.
+/// Endpoint tokens must be plausible hexadecimal IPv6 literals; optionally
+/// accept tcpdump's verbose header and known "icmp6 sum ok" annotation.
+/// A malformed/bad-checksum candidate is not recognized as a supported summary.
+/// Structural matching is NOT proof of any real packet, checksum or capture.
+fn valid_prefix(prefix : StringView) -> Bool {
+  let body = match prefix.strip_prefix("IP6 ") {
+    Some(rest) => rest
+    None => {
+      guard prefix.split_once(" IP6 ") is Some((clock, rest)) else {
+        return false
+      }
+      guard valid_clock(clock) else { return false }
+      rest
+    }
+  }
+  let endpoint_text = if body.has_prefix("(") {
+    guard body.rev_split_once(") ") is Some((header, endpoints)) else {
+      return false
+    }
+    guard header.has_prefix("(") &&
+      header.contains("hlim ") &&
+      header.contains("next-header ICMPv6") else {
+      return false
+    }
+    endpoints
+  } else {
+    body
+  }
+  guard endpoint_text.split_once(" > ") is Some((source, right)) else {
+    return false
+  }
+  guard right.split_once(": ") is Some((destination, annotation)) else {
+    return false
+  }
+  supported_ipv6_literal(source) &&
+  supported_ipv6_literal(destination) &&
+  (annotation == "" || annotation == "[icmp6 sum ok] ")
+}
+
+///|
 /// Recognize only the common single-line English tcpdump IP6 summary format:
 /// IP6 ... > ...: ... ICMP6, router solicitation, length N
 /// IP6 ... > ...: ... ICMP6, router advertisement, length N
@@ -53,10 +190,7 @@ fn classify_line(line : StringView) -> PacketLine {
   }
   match line.split_once("ICMP6, ") {
     Some((prefix, payload)) => {
-      if !(prefix.contains("IP6 ") &&
-        prefix.contains(" > ") &&
-        prefix.contains(": ")) ||
-        payload.contains("ICMP6,") {
+      if !valid_prefix(prefix) || payload.contains("ICMP6,") {
         return Malformed
       }
       match payload.split_once(", length ") {

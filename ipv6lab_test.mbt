@@ -10,7 +10,7 @@ test "RS only with missing snapshots is not proof of absence" {
   assert_true(
     actual
     is [
-      SolicitationWithoutAdvertisement,
+      SolicitationSummaryWithoutAdvertisementSummary,
       AddressSnapshotMissing,
       RouteSnapshotMissing,
     ],
@@ -27,7 +27,7 @@ test "an RA alone is not connectivity" {
   }
   assert_true(
     @ipv6lab.analyze(evidence)
-    is [AdvertisementObserved, NoNonLinkLocalAddressObserved],
+    is [AdvertisementSummaryRecognized, NoNonLinkLocalAddressObserved],
   )
 }
 
@@ -41,7 +41,7 @@ test "known address and route are configuration only" {
   }
   assert_true(
     @ipv6lab.analyze(evidence)
-    is [NothingCaptured, ConfigurationPresentReachabilityUntested],
+    is [NoSupportedSummaryRecognized, ConfigurationPresentReachabilityUntested],
   )
 }
 
@@ -55,16 +55,20 @@ test "known missing route is distinct from missing snapshot" {
   }
   assert_true(
     @ipv6lab.analyze(evidence)
-    is [NothingCaptured, AddressSnapshotMissing, NoDefaultRouteObserved],
+    is [
+      NoSupportedSummaryRecognized,
+      AddressSnapshotMissing,
+      NoDefaultRouteObserved,
+    ],
   )
 }
 
 ///|
 test "stable finding codes cover each variant" {
   let findings : Array[@ipv6lab.Finding] = [
-    NothingCaptured,
-    SolicitationWithoutAdvertisement,
-    AdvertisementObserved,
+    NoSupportedSummaryRecognized,
+    SolicitationSummaryWithoutAdvertisementSummary,
+    AdvertisementSummaryRecognized,
     NoNonLinkLocalAddressObserved,
     NoDefaultRouteObserved,
     ConfigurationPresentReachabilityUntested,
@@ -72,8 +76,8 @@ test "stable finding codes cover each variant" {
     RouteSnapshotMissing,
   ]
   assert_eq(findings.map(fn(finding) { finding.code() }), [
-    "nothing_captured", "solicitation_without_advertisement", "advertisement_observed",
-    "no_non_link_local_address_observed", "no_default_route_observed", "configuration_present_reachability_untested",
-    "address_snapshot_missing", "route_snapshot_missing",
+    "no_supported_summary_recognized", "solicitation_summary_without_advertisement_summary",
+    "advertisement_summary_recognized", "no_non_link_local_address_observed", "no_default_route_observed",
+    "configuration_present_reachability_untested", "address_snapshot_missing", "route_snapshot_missing",
   ])
 }
