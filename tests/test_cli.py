@@ -4,6 +4,7 @@ Run: python3 tests/test_cli.py path/to/logcheck.exe
 No network, administrator privileges, or real captures required.
 """
 import codecs
+import copy
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ import tempfile
 import unittest
 
 EXECUTABLE = pathlib.Path(sys.argv.pop(1)).resolve()
+PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RS = b"00:00:00 IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 8"
 RA = b"00:00:01 IP6 fe80::a > ff02::1: ICMP6, router advertisement, length 16"
 
@@ -105,6 +107,126 @@ class CliTests(unittest.TestCase):
         self.assertEqual(document["warning_codes"], ["malformed_candidate_lines"])
         for private in [str(path), "private raw marker", "fe80"]:
             self.assertNotIn(private, result.stdout)
+
+    def test_json_evidence_matrix(self):
+        # Exercise every combination of direction evidence and tri-state host
+        # snapshots, both with and without malformed candidates. This checks
+        # semantic invariants independently of any JSON Schema validator.
+        cases = [
+            (b"", 0, 0, "no_supported_summary_recognized"),
+            (RS + b"\n", 1, 0, "solicitation_summary_without_advertisement_summary"),
+            (RA + b"\n", 0, 1, "advertisement_summary_recognized"),
+            (RS + b"\n" + RA + b"\n", 1, 1, "advertisement_summary_recognized"),
+        ]
+        invalid = b"not a supported prefix ICMP6, router advertisement, length 16\n"
+        states = [("present", True), ("absent", False), ("unknown", None)]
+        for raw, rs, ra, direction in cases:
+            for has_malformed in [False, True]:
+                path = self.write(
+                    "matrix.log", raw + (invalid if has_malformed else b"") +
+                    b"synthetic private marker\n")
+                for address_arg, address in states:
+                    for route_arg, route in states:
+                        with self.subTest(rs=rs, ra=ra, malformed=has_malformed,
+                                          address=address_arg, route=route_arg):
+                            result = self.run_cli(
+                                path, "--json", "--address", address_arg, "--route", route_arg)
+                            self.assertEqual(result.returncode, 0)
+                            self.assertEqual(result.stderr, "")
+                            data = json.loads(result.stdout)
+                            self.assertEqual(set(data), {
+                                "schema_version", "sample_kind", "reachability_tested",
+                                "counts", "snapshots", "finding_records", "warning_codes",
+                            })
+                            self.assertEqual(data["schema_version"], 1)
+                            self.assertEqual(data["sample_kind"], "offline_text")
+                            self.assertIs(data["reachability_tested"], False)
+                            self.assertEqual(data["counts"], {
+                                "router_solicitations": rs,
+                                "router_advertisements": ra,
+                                "malformed_candidates": int(has_malformed),
+                                "ignored_nonblank_lines": 1,
+                            })
+                            self.assertTrue(all(type(v) is int for v in data["counts"].values()))
+                            self.assertEqual(set(data["snapshots"]),
+                                             {"non_link_local_address", "default_route"})
+                            self.assertIs(data["snapshots"]["non_link_local_address"], address)
+                            self.assertIs(data["snapshots"]["default_route"], route)
+                            expected = [direction]
+                            if address is None:
+                                expected.append("address_snapshot_missing")
+                            elif address is False:
+                                expected.append("no_non_link_local_address_observed")
+                            if route is None:
+                                expected.append("route_snapshot_missing")
+                            elif route is False:
+                                expected.append("no_default_route_observed")
+                            if address is True and route is True:
+                                expected.append("configuration_present_reachability_untested")
+                            records = data["finding_records"]
+                            self.assertEqual([r["code"] for r in records], expected)
+                            self.assertTrue(all(set(r) == {"code", "message"} and
+                                                isinstance(r["message"], str) and r["message"]
+                                                for r in records))
+                            warnings = []
+                            if rs == 0 and ra == 0:
+                                warnings.append("no_supported_summary")
+                            if has_malformed:
+                                warnings.append("malformed_candidate_lines")
+                            self.assertEqual(data["warning_codes"], warnings)
+                            for private in [str(path), "synthetic private marker", "fe80"]:
+                                self.assertNotIn(private, result.stdout)
+
+    def test_json_example_reproduces_from_synthetic_capture(self):
+        example = PROJECT_ROOT / "examples" / "synthetic-report-v1.json"
+        capture = PROJECT_ROOT / "examples" / "synthetic-capture.log"
+        result = self.run_cli(capture, "--json", "--address", "present", "--route", "absent")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), json.loads(example.read_text(encoding="utf-8")))
+
+    def test_optional_standard_json_schema_validator(self):
+        # Optional independent Draft 2020-12 validation: a developer may have
+        # jsonschema installed. The CLI and normal test suite do not need it.
+        try:
+            from jsonschema import Draft202012Validator
+        except ImportError:
+            self.skipTest("optional Python jsonschema validator is not installed")
+        schema = json.loads((PROJECT_ROOT / "schemas" / "report-v1.schema.json")
+                            .read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        example = json.loads((PROJECT_ROOT / "examples" / "synthetic-report-v1.json")
+                             .read_text(encoding="utf-8"))
+        validator.validate(example)
+        for raw in [b"", RS, RA, b"ICMP6, router solicitation, length invalid"]:
+            path = self.write("schema.log", raw)
+            for state in ["present", "absent", "unknown"]:
+                result = self.run_cli(path, "--json", "--address", state, "--route", state)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stderr, "")
+                validator.validate(json.loads(result.stdout))
+        # Reject structural breakage independently of the producer.
+        for field, value in [("schema_version", 2), ("reachability_tested", True),
+                             ("warning_codes", ["unknown_warning"]),
+                             ("finding_records", []), ("raw_log", "private marker")]:
+            sample = copy.deepcopy(example)
+            sample[field] = value
+            with self.subTest(field=field):
+                self.assertFalse(validator.is_valid(sample))
+        for count in [-1, 4294967296, "1", True]:
+            sample = copy.deepcopy(example)
+            sample["counts"]["router_solicitations"] = count
+            self.assertFalse(validator.is_valid(sample))
+        sample = copy.deepcopy(example)
+        sample["snapshots"]["default_route"] = "unknown"
+        self.assertFalse(validator.is_valid(sample))
+        sample = copy.deepcopy(example)
+        sample["finding_records"][0]["code"] = "invented_code"
+        self.assertFalse(validator.is_valid(sample))
+        sample = copy.deepcopy(example)
+        del sample["counts"]["malformed_candidates"]
+        self.assertFalse(validator.is_valid(sample))
 
     def test_json_unsupported_sample_and_failure_contract(self):
         path = self.write("invalid.log", b"IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length x\n")

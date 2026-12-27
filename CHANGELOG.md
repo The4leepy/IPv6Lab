@@ -60,3 +60,10 @@
 
 - 原工作流在几个必需步骤中连续运行原生程序。依据 [GitHub Actions shell 默认行为](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#exit-codes-and-error-action-preference) 和 [PowerShell 原生命令错误行为](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_preference_variables#psnativecommanduseerroractionpreference)，前一条原生命令的非零退出可能被后续成功覆写。将各命令拆成独立必需步骤，保留所有现有原生检查、测试、合成案例、格式校验与两个发布测试。
 - 静态核对 YAML 结构、步骤覆盖与退出码边界；用全新本地恢复的 Git 仓库验证 Linux 适用的所有命令依次成功。未改变安装器、访问权限和三个 OS 的矩阵，未实际启动远程 CI 或 Windows PowerShell，因此不作 Windows 已运行的结论。
+
+## JSON v1 消费者互操作契约（AI 协助）
+
+- 先前虽有版本号、稳定 finding/warning 标识和三态值，但外部工具只能手工根据 README 写结构校验。新增 `schemas/report-v1.schema.json` 和可重新生成的合成 `examples/synthetic-report-v1.json`，不改现有输出、退出码或错误消息。
+- 独立标准库黑盒覆盖 72 个组合的语义及隐私约束，并逐项比较示例和实际二进制生成的 JSON。额外可选的独立 Draft 2020-12 校验器验证 schema、报告和负例（错误版本/类型/范围/未知字段/非法标识等）；本机使用已安装的 jsonschema 4.26.0，未安装时可选测试明确跳过。无需新增运行时或 CI 依赖，未下载任何依赖包。
+- Linux Native 24/24、Wasm 与 Wasm-GC 各 19/19；CLI 黑盒 16/16（调试及发布各通过，含 schema 可选校验），纯标准库模式 15 通过、1 跳过。未运行真实抓包、远程 CI 或 macOS/Windows。
+- 核查固定 setup-moonbit action 的实际版本输入规范：只支持滚动发布通道，不支持明确的版本号。保留已验证配置的 action SHA 与本地 SDK 复测记录，不宣称 SDK 已锁定或比特级可重现构建。

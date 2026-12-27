@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IPv6Lab offline text report (v1)",
+  "description": "Structural contract for successful logcheck --json output only. It describes recognized text summaries, not packet validity, observation authenticity, or reachability.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "sample_kind",
+    "reachability_tested",
+    "counts",
+    "snapshots",
+    "finding_records",
+    "warning_codes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "sample_kind": {
+      "const": "offline_text"
+    },
+    "reachability_tested": {
+      "const": false
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "router_solicitations",
+        "router_advertisements",
+        "malformed_candidates",
+        "ignored_nonblank_lines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "router_solicitations": {
+          "$ref": "#/$defs/uint32"
+        },
+        "router_advertisements": {
+          "$ref": "#/$defs/uint32"
+        },
+        "malformed_candidates": {
+          "$ref": "#/$defs/uint32"
+        },
+        "ignored_nonblank_lines": {
+          "$ref": "#/$defs/uint32"
+        }
+      }
+    },
+    "snapshots": {
+      "type": "object",
+      "required": [
+        "non_link_local_address",
+        "default_route"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "non_link_local_address": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "default_route": {
+          "$ref": "#/$defs/snapshot"
+        }
+      }
+    },
+    "finding_records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "warning_codes": {
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "no_supported_summary",
+          "malformed_candidate_lines"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "uint32": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "snapshot": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "True or false means an explicit host observation; null means not supplied."
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "no_supported_summary_recognized",
+            "solicitation_summary_without_advertisement_summary",
+            "advertisement_summary_recognized",
+            "no_non_link_local_address_observed",
+            "no_default_route_observed",
+            "configuration_present_reachability_untested",
+            "address_snapshot_missing",
+            "route_snapshot_missing"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable text; consumers must depend on code, not its wording."
+        }
+      }
+    }
+  }
+}
